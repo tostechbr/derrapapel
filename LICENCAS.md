@@ -1,6 +1,8 @@
 # Licenças das peças prontas
 
 ## Código que está neste repo (MIT)
+Tudo na pasta [`jogo`](jogo).
+
 | Peça | Onde | Aviso |
 |---|---|---|
 | [Starter-Kit-Racing](https://github.com/mrdoob/Starter-Kit-Racing) | `motor.js`, `pancada.js` | Copyright (c) 2023 Kenney · Copyright (c) 2026 mrdoob |

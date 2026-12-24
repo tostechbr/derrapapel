@@ -4,7 +4,7 @@
 
 *A hand-drawn 3D racing game that runs in your browser. The menus are in Portuguese.*
 
-![Derrapapel em 3 cenas: a batida nos pneus da Praia, três carros lado a lado na Serra de brinquedo e a passagem pelo arco do Deserto](fotos/derrapapel.gif)
+<img src="fotos/derrapapel.gif" width="100%" alt="Derrapapel em 3 cenas: a batida nos pneus da Praia, três carros lado a lado na Serra de brinquedo e a passagem pelo arco do Deserto">
 
 Derrapa + papel: daí o nome.
 
@@ -21,9 +21,9 @@ A mesma corrida, no mesmo instante, com outra cara.
 
 | | A lápis | De brinquedo |
 |---|---|---|
-| **Praia**, 613 m | ![Praia a lápis: o carro sai da pista e os pneus voam](fotos/praia-lapis.jpg) | ![A mesma batida, de brinquedo](fotos/praia-brinquedo.jpg) |
-| **Serra**, 771 m | ![Serra a lápis: três carros lado a lado no grampo](fotos/serra-lapis.jpg) | ![O mesmo grampo, de brinquedo](fotos/serra-brinquedo.jpg) |
-| **Deserto**, 925 m | ![Deserto a lápis: o arco de pedra por cima da reta](fotos/deserto-lapis.jpg) | ![O mesmo arco, de brinquedo](fotos/deserto-brinquedo.jpg) |
+| **Praia**<br>613&nbsp;m | ![Praia a lápis: o carro sai da pista e os pneus voam](fotos/praia-lapis.jpg) | ![A mesma batida, de brinquedo](fotos/praia-brinquedo.jpg) |
+| **Serra**<br>771&nbsp;m | ![Serra a lápis: três carros lado a lado no grampo](fotos/serra-lapis.jpg) | ![O mesmo grampo, de brinquedo](fotos/serra-brinquedo.jpg) |
+| **Deserto**<br>925&nbsp;m | ![Deserto a lápis: o arco de pedra por cima da reta](fotos/deserto-lapis.jpg) | ![O mesmo arco, de brinquedo](fotos/deserto-brinquedo.jpg) |
 
 São telas do próprio jogo, sem retoque, com um robô de teste ao volante.
 
@@ -57,6 +57,8 @@ São telas do próprio jogo, sem retoque, com um robô de teste ao volante.
 **O que voa.** Cada pista tem de 90 a 108 peças soltas, entre cones, pneus e pedaços de placa. Quem calcula a queda é o Rapier.
 
 ## Onde está cada coisa
+Tudo na pasta [`jogo`](jogo).
+
 | Quero mudar | Arquivo |
 |---|---|
 | Velocidade, freio, dano, câmera, rivais | `numeros.js` |
@@ -67,7 +69,7 @@ São telas do próprio jogo, sem retoque, com um robô de teste ao volante.
 | Menu, placar e painel | `menu.js`, `placar.js`, `painel.js` |
 | O som | `som.js`, `som-tela.js` |
 
-Para ver a mudança, rode `python3 -m http.server` na pasta e abra `http://localhost:8000`. O `jogar.html` é uma cópia pronta deste código num arquivo só: ele não muda junto.
+Para ver a mudança, rode `python3 -m http.server` dentro dela e abra `http://localhost:8000`. O `jogar.html` é uma cópia pronta deste código num arquivo só: ele não muda junto.
 
 ## Créditos
 - 3D: [three.js](https://github.com/mrdoob/three.js). Física das peças soltas: [Rapier](https://github.com/dimforge/rapier.js).
