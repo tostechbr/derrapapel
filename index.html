@@ -1,0 +1,380 @@
+<!doctype html>
+<!--
+  Feito com:
+  - three.js 0.187 (MIT, Copyright © 2010-2026 three.js authors): github.com/mrdoob/three.js
+  - Rapier 0.21 (Apache-2.0, Dimforge): github.com/dimforge/rapier.js
+  - som do motor e da batida: Starter-Kit-Racing (MIT, Copyright (c) 2023 Kenney, Copyright (c) 2026 mrdoob): github.com/mrdoob/Starter-Kit-Racing
+  - contorno a lápis: pencil-lines (MIT, Copyright (c) 2022 Maya Nedeljkovich Batić)
+  - tons e grão do lápis: R3FSketchMaterial (MIT, Copyright (c) 2026 Abhishek Verma)
+  - parte dos números da direção e das peças: backroad-rally (MIT, Copyright (c) 2026 jason-c-dev)
+
+  Licença MIT, a das peças marcadas com MIT:
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+-->
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Derrapapel</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #fbf6e9; }
+  canvas { display: block; }
+  .papel {
+    position: fixed; margin: 0; padding: 4px 22px 6px; white-space: nowrap;
+    color: #24242b; background: #fbf6e9e6; border: 1.5px solid #24242b;
+    border-radius: 14px 9px 16px 8px / 9px 15px 8px 14px;
+    font: 24px/1.3 "Bradley Hand", "Segoe Print", "Chalkboard SE", "Comic Sans MS", cursive; font-weight: 700;
+  }
+  .papel[hidden] { display: none; }
+  .papel p { margin: 0; }
+  #dica { left: 50%; bottom: 14px; translate: -50%; transform: rotate(-0.6deg); }
+  @media (max-width: 1100px) { #dica { left: 16px; translate: none; font-size: 18px; } } /* no meio, encostaria no velocímetro */
+  /* A letra encolhe com a altura da janela, até 18 px. Largura fixa: os números têm larguras diferentes, e o papel tremeria. */
+  #placar, #placa { font-size: clamp(18px, 3.4vh, 30px); }
+  #placar { left: 16px; top: 14px; min-width: 6.4em; padding: 8px 18px 6px; transform: rotate(-0.8deg); }
+  #lugar { font-size: 2em; line-height: 1; } /* longe da borda: colado, trocar o texto muda uns pontos dela, e a foto da largada não sai igual */
+  #placa { left: 50%; top: 14px; padding: 4px 30px 10px; text-align: center; transform: translateX(-50%) rotate(0.5deg); }
+  #chegada { font-size: 1.8em; line-height: 1.25; }
+  /* O painel se mede por --p: 1% da altura da janela, ou menos se ela for estreita. O piso deixa a menor letra com 12 pontos. */
+  .painel {
+    --p: max(5.7px, min(1vh, 0.5625vw)); --tinta: #24242b; --fundo: #fbf6e9; --na-caixa: #24242b;
+    position: fixed; font-family: "Bradley Hand", "Segoe Print", "Chalkboard SE", "Comic Sans MS", cursive; font-weight: 700;
+  }
+  .painel svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  .painel text { fill: var(--tinta); font-size: 17px; text-anchor: middle; }
+  .parado { will-change: transform; } /* camada só dele: sem ela, o ponteiro que passa faz o navegador repintar a beira do desenho, e a foto da largada não sai igual */
+  #mapa { right: 16px; top: 14px; padding: 6px; width: calc(32 * var(--p)); height: calc(25.5 * var(--p)); background: var(--fundo); transform: rotate(0.8deg); } /* sem transparência: o que passa atrás pareceria pista */
+  #mapa svg { inset: 6px; width: calc(100% - 12px); height: calc(100% - 12px); }
+  #mapa :is(path, circle) { stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+  #mapa .beira { fill: none; stroke: var(--tinta); stroke-width: calc(2.1 * var(--p)); }
+  #mapa .asfalto { fill: none; stroke: #c9cbd6; stroke-width: calc(1.4 * var(--p)); }
+  #mapa .largada { stroke-width: calc(0.7 * var(--p)); }
+  .rival { stroke: var(--tinta); stroke-width: calc(0.33 * var(--p)); }
+  .halo { fill: var(--fundo); stroke: var(--fundo); stroke-width: calc(1.25 * var(--p)); }
+  .seta { stroke: var(--tinta); stroke-width: calc(0.39 * var(--p)); }
+  #velocimetro { right: 14px; bottom: 12px; width: calc(35 * var(--p)); height: calc(30 * var(--p)); }
+  .aro { fill: var(--fundo); stroke: var(--tinta); stroke-width: 3.2px; }
+  .fora { fill: none; stroke-width: 1.4px; }
+  .faixa { fill: none; stroke-width: 15px; }
+  .calma { stroke: url(#risco-verde); }
+  .rapida { stroke: url(#risco-laranja); }
+  .maxima { stroke: url(#risco-vermelho); }
+  .riscos { stroke: var(--tinta); stroke-width: 2.6px; stroke-linecap: round; }
+  .caixa { fill: url(#risco-laranja); stroke: var(--tinta); stroke-width: 3.4px; }
+  .ponteiro { fill: #e02a1c; stroke: var(--tinta); stroke-width: 2.4px; stroke-linejoin: round; }
+  .numeros { stroke: var(--fundo); stroke-width: 6px; stroke-linejoin: round; paint-order: stroke; }
+  .pino { fill: var(--tinta); stroke: var(--tinta); stroke-width: 3px; }
+  .painel .kmh { font-size: 46px; }
+  .painel .marcha { font-size: 54px; }
+  .painel .na-caixa { fill: var(--na-caixa); }
+  /* Vai até onde começa o carro verde, que fica no meio e cresce com a altura da janela. Tudo dentro se mede pela letra. */
+  #menu {
+    --largo: clamp(330px, 50vw - 27vh - 24px, 60vh);
+    position: fixed; left: 18px; top: 16px; box-sizing: border-box; width: var(--largo); padding: 1.1em 1.1em 1.2em;
+    transform: rotate(-1.6deg); color: #24242b;
+    font: 700 max(18px, var(--largo) / 20)/1.3 "Bradley Hand", "Segoe Print", "Chalkboard SE", "Comic Sans MS", cursive;
+  }
+  #menu[hidden] { display: none; }
+  .tinta { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; z-index: -1; }
+  .folha, .sombra { width: 100%; height: 100%; }
+  .sombra { x: 7px; y: 8px; }
+  #nome { margin: 0; font-size: inherit; }
+  #nome svg { display: block; width: 100%; overflow: visible; font-size: 118px; }
+  #comecar {
+    position: relative; z-index: 0; display: block; margin: 0.7em 0 1.1em 2.4em; padding: 0.25em 1em 0.35em;
+    border: 0; background: none; color: inherit; font: inherit; font-size: 1.6em; cursor: pointer; outline: none;
+  }
+  .botao { width: 100%; height: 100%; }
+  .volta { x: -7px; y: -7px; width: calc(100% + 14px); height: calc(100% + 14px); }
+  .escolhido { display: none; }
+  .item:focus-within .escolhido { display: inline; }
+  .linha { position: relative; z-index: 0; display: flex; align-items: center; justify-content: space-between; margin: 0 0.3em 1em 2em; padding: 0 0.4em; outline: none; }
+  .linha b { min-width: 3.6em; text-align: center; } /* largura fixa: ◀ e ▶ não saem do lugar quando o nome muda */
+  .linha button { padding: 0.3em; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; opacity: 0.6; }
+  .linha:focus-within button, .linha button:hover { opacity: 1; }
+  .desenho { width: 3.8em; height: 3em; overflow: visible; fill: none; stroke: #24242b; stroke-width: 3px; stroke-linejoin: round; stroke-linecap: round; }
+  .desenho path { vector-effect: non-scaling-stroke; }
+  .largada { stroke: #e02a1c; stroke-width: 5px; }
+  #teclas { display: grid; grid-template-columns: auto auto; gap: 0.45em 0.8em; justify-content: space-between; filter: url(#treme-pouco); }
+  #teclas p { margin: 0; white-space: nowrap; }
+  kbd { display: inline-block; min-width: 1em; padding: 0 0.3em; text-align: center; font: inherit; border: 1.5px solid; border-radius: 7px 5px 8px 4px / 5px 8px 4px 7px; }
+  #luzes { position: fixed; left: 50%; top: 12px; height: clamp(84px, 15vh, 150px); transform: translateX(-50%) rotate(0.7deg); }
+  .fogo { display: none; }
+  .acesa .fogo { display: inline; }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/",
+    "rapier": "https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.21.0/dist/rapier.mjs"
+  }
+}
+</script>
+</head>
+<body>
+<p id="dica" class="papel" hidden></p>
+<script type="module">
+// Enter começa, Esc volta à folha do início, onde as setas escolhem. Setas ou WASD dirigem, R volta à largada, P congela (e N anda 1 quadro), L liga e desliga o lápis, M o som.
+import * as THREE from 'three';
+import { criarBrinquedo } from './brinquedo.js';
+import { cameraNaLargada, seguir } from './camera.js';
+import { carroEmRepouso, posarCarro } from './carro.js';
+import { criarCena } from './cena.js';
+import { criarCoisas } from './coisas-tela.js';
+import { avancar as andarCorrida, largada } from './corrida.js';
+import { anguloDasRodas, faltaRoda } from './direcao.js';
+import { criarLapis } from './lapis.js';
+import { acesas, criarMenu, novasLuzes, passarLuzes } from './menu.js';
+import { MAPA } from './mapas.js';
+import { CAMERA, DIRECAO, LAPIS, LARGADA } from './numeros.js';
+import { soltarPeca, voar } from './pecas.js';
+import { criarPainel } from './painel.js';
+import { criarPlacar } from './placar.js';
+import { SKIN } from './skins.js';
+import { criarSoltas } from './soltas.js';
+import { criarSom } from './som-tela.js';
+
+const AMOSTRA_DE_QUADROS = 120;
+const QUADRO = 1 / 60;
+const [TECLAS, CONSERTO] = ['↑ acelera \u00a0 ↓ freia \u00a0 ← → vira \u00a0 R recomeça \u00a0 M som', 'R conserta o carro e recomeça a corrida'];
+const COMANDOS = {
+  acelera: ['ArrowUp', 'KeyW'], freia: ['ArrowDown', 'KeyS'],
+  esquerda: ['ArrowLeft', 'KeyA'], direita: ['ArrowRight', 'KeyD'],
+};
+const renderer = new THREE.WebGLRenderer({ antialias: false });
+renderer.setPixelRatio(1); // o traço é medido em pontos da tela; mais densidade só afinaria o lápis
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFShadowMap;
+document.body.append(renderer.domElement);
+
+const { cena, carros, moverLuz } = criarCena();
+const cascas = carros.map(({ casca }) => casca);
+const soltas = criarSoltas(cena, carros[0].pecas);
+const coisas = criarCoisas(cena);
+const camera = new THREE.PerspectiveCamera(CAMERA.abertura, 1, 0.3, 5000);
+const pincel = { lapis: criarLapis, brinquedo: criarBrinquedo }[SKIN](renderer, cena); // desenha a cena do jeito de cada skin
+const timer = new THREE.Timer();
+timer.connect(document);
+const jogo = { pronto: false, lapis: true, congelado: false, balanco: 0, tempo: 0 };
+const placar = criarPlacar(document.body);
+const painel = criarPainel(document.body, largada().carros);
+const som = criarSom(carros.length);
+let mudo = new URLSearchParams(location.search).has('mudo'); // trocar de lugar abre a página de novo, e o M não pode se perder
+if (mudo) som.trocar();
+const menu = criarMenu(document.body, comecar, () => mudo);
+const dica = document.querySelector('#dica');
+const presas = new Set();
+let instantes = [];
+let corrida;
+let luzes = null; // só existem do Enter até logo depois da largada
+
+function voltarALargada() {
+  const agora = largada();
+  corrida = { esperando: true, antes: agora, agora, sobra: 0, camera: cameraNaLargada(0), pecas: [], forca: 0 };
+  luzes = null;
+  menu.fechar();
+  soltas.mostrar([]);
+  coisas.voltar();
+  carros.forEach(carroEmRepouso);
+  som.voltar();
+  jogo.congelado = false; // congelado, o carro da tela não voltaria
+}
+
+function abrirMenu() {
+  voltarALargada();
+  menu.abrir();
+}
+
+// Chega aqui pela tecla e pelo clique; com a folha já fechada, não larga de novo.
+function comecar() {
+  if (!menu.aberto()) return;
+  som.acordar();
+  menu.fechar();
+  luzes = novasLuzes();
+}
+
+function andarLuzes(dt) {
+  const antes = acesas(luzes);
+  luzes = passarLuzes(luzes, dt, som.pronto());
+  const agora = acesas(luzes);
+  if (agora !== antes) som.avisar(agora < antes);
+  if (agora < antes) corrida = { ...corrida, esperando: false };
+  if (luzes.passou > luzes.apaga + LARGADA.ficam) luzes = null;
+}
+
+function ajustarTela() {
+  renderer.setSize(innerWidth, innerHeight);
+  pincel.medir(innerWidth, innerHeight);
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+}
+
+function posicionarCamera({ x, z }, { rumo, atras, abertura }) {
+  const [s, c] = [Math.sin(rumo), Math.cos(rumo)];
+  camera.position.set(x - s * atras, CAMERA.altura, z + c * atras);
+  camera.lookAt(x + s * CAMERA.olharAdiante, CAMERA.olharAltura, z - c * CAMERA.olharAdiante);
+  camera.fov = abertura;
+  camera.updateProjectionMatrix();
+  camera.updateMatrixWorld();
+}
+
+function lerTeclas() {
+  return Object.fromEntries(Object.entries(COMANDOS).map(([nome, codigos]) => [nome, codigos.some((c) => presas.has(c))]));
+}
+
+// Cada peça guarda os 2 últimos passos, como o carro. As que o carro soltou neste passo entram na lista.
+function andarPecas(pecas, antes, carro) {
+  const novas = carro.soltas.slice(antes.soltas.length).map((nome) => soltarPeca(nome, carro, Math.random));
+  return [
+    ...pecas.map(({ agora }) => ({ antes: agora, agora: voar(agora, DIRECAO.passo) })),
+    ...novas.map((peca) => ({ antes: peca, agora: peca })),
+  ];
+}
+
+// A conta anda em passos iguais; o que sobra do quadro vira mistura entre os 2 últimos passos.
+function simular(dt) {
+  const teclas = lerTeclas();
+  let { antes, agora, pecas } = corrida;
+  let sobra = corrida.sobra + dt;
+  let forca = 0; // a batida mais forte deste quadro: um toque leve logo depois não a esconde do som
+  for (; sobra >= DIRECAO.passo; sobra -= DIRECAO.passo) {
+    antes = agora;
+    agora = andarCorrida(agora, teclas, DIRECAO.passo);
+    pecas = andarPecas(pecas, antes.carros[0], agora.carros[0]);
+    coisas.passo(agora.carros);
+    if (agora.carros[0].batidas > antes.carros[0].batidas) forca = Math.max(forca, agora.carros[0].forca);
+  }
+  corrida = { ...corrida, antes, agora, sobra, pecas, forca };
+}
+
+const misturar = (antes, agora) => (nome) => antes[nome] + (agora[nome] - antes[nome]) * (corrida.sobra / DIRECAO.passo);
+
+function pecasNaTela() {
+  return corrida.pecas.map(({ antes, agora }) => {
+    const entre = misturar(antes, agora);
+    return { ...agora, x: entre('x'), y: entre('y'), z: entre('z'), rumo: entre('rumo'), tombo: entre('tombo') };
+  });
+}
+
+function naTela(i) {
+  const [antes, carro] = [corrida.antes.carros[i], corrida.agora.carros[i]];
+  const entre = misturar(antes, carro);
+  return {
+    x: entre('x'), z: entre('z'), rumo: entre('rumo'), v: carro.v, angulo: anguloDasRodas(carro),
+    lateral: (carro.v * (carro.rumo - antes.rumo)) / DIRECAO.passo, arranque: (carro.v - antes.v) / DIRECAO.passo,
+  };
+}
+
+function avancar(dt) {
+  jogo.tempo += dt;
+  if (luzes) andarLuzes(dt);
+  else if (corrida.esperando && !menu.aberto()) {
+    const { acelera, freia } = lerTeclas();
+    corrida = { ...corrida, esperando: !(acelera || freia) };
+  }
+  if (!corrida.esperando) simular(dt);
+  const vistos = carros.map((_, i) => naTela(i));
+  jogo.balanco = corrida.esperando ? Math.sin((jogo.tempo * Math.PI * 2) / CAMERA.periodo) : 0;
+  corrida = { ...corrida, camera: corrida.esperando ? cameraNaLargada(jogo.balanco) : seguir(corrida.camera, vistos[0], dt) };
+  carros.forEach((carro, i) => posarCarro(carro, vistos[i], corrida.esperando ? 0 : dt));
+  soltas.mostrar(pecasNaTela());
+  coisas.mostrar(corrida.sobra / DIRECAO.passo);
+}
+
+// A plaquinha: as teclas na largada (menos na foto) e o conserto quando falta roda. Na chegada, quem fala do R é a placa.
+function avisar() {
+  const [nosso] = corrida.agora.carros;
+  const teclas = corrida.esperando && !jogo.congelado && !menu.aberto() && !luzes;
+  const frase = teclas ? TECLAS : nosso.chegou === null && faltaRoda(nosso) ? CONSERTO : '';
+  dica.hidden = !frase;
+  if (dica.textContent !== frase) dica.textContent = frase;
+}
+
+function desenhar(passou) {
+  const visto = naTela(0);
+  const naFoto = corrida.esperando && jogo.congelado; // P na largada: sempre a mesma foto
+  if (naFoto) jogo.balanco = 0;
+  avisar();
+  placar.mostrar(corrida.agora, menu.aberto());
+  painel.mostrar(corrida.agora.carros, som.marcha(), menu.aberto());
+  menu.acender(luzes && acesas(luzes));
+  moverLuz(visto);
+  posicionarCamera(visto, naFoto ? cameraNaLargada(0) : corrida.camera);
+  const semente = jogo.congelado ? 0 : Math.floor(jogo.tempo * LAPIS.tracosPorSegundo) % 64;
+  pincel.desenhar(cena, camera, { cascas, soltas: soltas.voando() }, { ligado: jogo.lapis && LAPIS.passada, semente, passou: corrida.esperando ? 0 : passou });
+}
+
+function quadro(agora) {
+  timer.update();
+  const dt = Math.min(Math.max(timer.getDelta(), 0), 0.1);
+  if (!jogo.congelado) avancar(dt);
+  desenhar(jogo.congelado ? null : dt);
+  som.mostrar(corrida.agora.carros, corrida.camera.rumo, { teclas: lerTeclas(), forca: corrida.forca, dt, calado: jogo.congelado || menu.aberto() });
+  instantes = [...instantes.slice(-AMOSTRA_DE_QUADROS), agora];
+  jogo.pronto = true;
+}
+
+function quadrosPorSegundo() {
+  if (instantes.length < 2) return 0;
+  return Math.round((1000 * (instantes.length - 1)) / (instantes.at(-1) - instantes[0]));
+}
+
+function estado() {
+  const { agora, esperando } = corrida;
+  const [carro, ...rivais] = agora.carros.map((c, i) => {
+    const { x, z } = carros[i].grupo.position;
+    return { ...c, desenhado: { x, z } };
+  });
+  const naPlaca = (frase) => !dica.hidden && dica.textContent === frase;
+  return {
+    skin: SKIN, mapa: MAPA, ...jogo, ...carro, ...soltas.estado(camera), coisas: coisas.estado(camera), dica: naPlaca(TECLAS), conserto: naPlaca(CONSERTO), esperando,
+    ...placar.lido(), ...painel.lido(), ...menu.lido(), relogio: carro.chegou ?? agora.tempo,
+    rivais: rivais.map(({ nome, x, z, rumo, v, s, lado, andado, chegou, desenhado }) => ({ nome, x, z, rumo, v, s, lado, andado, chegou, desenhado })),
+    som: som.estado(), kmh: carro.v * 3.6, cameraRumo: corrida.camera.rumo, quadros: quadrosPorSegundo(), desenhos: renderer.info.render.calls,
+  };
+}
+
+addEventListener('resize', ajustarTela);
+addEventListener('blur', () => presas.clear());
+addEventListener('keyup', ({ code }) => presas.delete(code));
+addEventListener('keydown', (evento) => {
+  const { code, key, repeat, metaKey, ctrlKey } = evento;
+  if (metaKey || ctrlKey) return;
+  presas.add(code);
+  if (code.startsWith('Arrow') || key === 'Enter') evento.preventDefault(); // Enter preso clicaria no botão sem parar
+  if (repeat) return;
+  const ligouAgora = som.acordar();
+  if (code === 'KeyM' && (mudo || !ligouAgora)) { som.trocar(); mudo = !mudo; } // M antes de qualquer tecla liga, não desliga
+  if (code === 'KeyR') voltarALargada();
+  if (code === 'Escape') abrirMenu();
+  if (key === 'Enter') comecar();
+  if (menu.aberto()) { menu.apertar(code); return; }
+  if (code === 'KeyP') jogo.congelado = !jogo.congelado;
+  if (code === 'KeyL') jogo.lapis = !jogo.lapis;
+  if (code === 'KeyN' && jogo.congelado) { avancar(QUADRO); desenhar(QUADRO); }
+});
+window.__jogo = { estado };
+abrirMenu();
+ajustarTela();
+renderer.setAnimationLoop(quadro);
+</script>
+</body>
+</html>
